@@ -1,0 +1,230 @@
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#accueil" aria-label="Black Friday, accueil">
+      <span class="brand-mark" aria-hidden="true">%</span>
+      <span>Black Friday<small>Gestion des offres</small></span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a class="nav-link active" href="#catalogue"><span class="icon grid-icon" aria-hidden="true"></span>Catalogue</a>
+      <button class="nav-link" type="button" (click)="ouvrir('recherche')">
+        <span class="icon search-icon" aria-hidden="true"></span>Rechercher par ID
+      </button>
+    </nav>
+  </aside>
+
+  <main id="accueil">
+    <header class="topbar">
+      <span class="breadcrumb">Gestion commerciale <span aria-hidden="true">/</span> <strong>Catalogue</strong></span>
+      <button class="button primary" type="button" (click)="ouvrir('ajout')">
+        <span class="plus" aria-hidden="true">+</span> Ajouter un produit
+      </button>
+    </header>
+
+    <div class="content">
+      <section class="hero" aria-labelledby="titre">
+        <div class="hero-copy">
+          <h1 id="titre">Offres Black Friday</h1>
+          <p>Consultez les prix remisés et gérez vos produits.</p>
+        </div>
+        <span class="hero-art" aria-hidden="true">%</span>
+      </section>
+
+      <dl class="stats">
+        <div><dt>Produits au catalogue</dt><dd>{{ chargement() || erreur() ? '—' : offres().length }}</dd></div>
+        <div><dt>Catégories représentées</dt><dd>{{ chargement() || erreur() ? '—' : lesCategories() }}</dd></div>
+        <div><dt>Remise maximale</dt><dd>{{ chargement() || erreur() || !offres().length ? '—' : remiseMax() + ' %' }}</dd></div>
+      </dl>
+
+      @if (confirmation()) {
+        <div class="notice success" role="status">
+          <span>{{ confirmation() }}</span>
+          <button type="button" class="icon-button" aria-label="Fermer la notification" (click)="confirmation.set('')">×</button>
+        </div>
+      }
+
+      <section id="catalogue" class="catalogue" aria-labelledby="titre-catalogue" [attr.aria-busy]="chargement()">
+        <div class="section-header">
+          <h2 id="titre-catalogue">Catalogue des offres</h2>
+          <button class="button secondary" type="button" [disabled]="chargement()" (click)="actualiser()">
+            <span aria-hidden="true">↻</span> Actualiser
+          </button>
+        </div>
+        <div class="filters">
+          <label class="search-field">
+            <span class="icon search-icon" aria-hidden="true"></span>
+            <span class="sr-only">Rechercher par nom</span>
+            <input #champRecherche type="search" placeholder="Rechercher un produit…" [value]="recherche()"
+              (input)="recherche.set(champRecherche.value)">
+          </label>
+          <label>
+            <span class="sr-only">Catégorie</span>
+            <select #filtreCategorie [value]="categorie()" (change)="filtrerCategorie(filtreCategorie.value)">
+              <option value="">Toutes les catégories</option>
+              @for (type of types; track type) {
+                <option [value]="type">{{ categories[type] }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span class="sr-only">Trier les offres</span>
+            <select #ordre [value]="tri()" (change)="trier(ordre.value)">
+              <option value="nom">Nom (A à Z)</option>
+              <option value="prix">Prix croissant</option>
+              <option value="remise">Plus forte remise</option>
+            </select>
+          </label>
+        </div>
+
+        @if (erreur()) {
+          <div class="notice error" role="alert">{{ erreur() }}</div>
+        }
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Produit</th>
+                <th scope="col">Catégorie</th>
+                <th scope="col" class="money">Prix initial</th>
+                <th scope="col" class="money">Prix Black Friday</th>
+                <th scope="col" class="money">Remise</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (offre of offresVisibles(); track offre.id) {
+                <tr>
+                  <td>
+                    <button class="product-link" type="button" (click)="consulter(offre.id)">{{ offre.nom || 'Produit sans nom' }}</button>
+                    <small class="product-id">#{{ offre.id }}</small>
+                  </td>
+                  <td><span class="tag">{{ categories[offre.type] }}</span></td>
+                  <td class="money initial">{{ offre.prixInitial | currency:'EUR' }}</td>
+                  <td class="money final">{{ offre.prixFinal | currency:'EUR' }}</td>
+                  <td class="money"><span class="discount">{{ remise(offre) ? '−' + remise(offre) + ' %' : '—' }}</span></td>
+                  <td class="actions">
+                    <button type="button" class="text-button delete" [attr.aria-label]="'Supprimer ' + (offre.nom || 'le produit') + ' #' + offre.id"
+                      (click)="confirmerSuppression(offre.id, offre.nom)">Supprimer</button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <div class="empty">
+                      @if (chargement()) {
+                        <p role="status"><span class="spinner" aria-hidden="true"></span> Chargement des offres…</p>
+                      } @else if (erreur()) {
+                        <button class="button secondary" type="button" (click)="actualiser()">Réessayer</button>
+                      } @else if (recherche() || categorie()) {
+                        <strong>Aucun produit ne correspond aux filtres.</strong>
+                        <button class="text-button" type="button" (click)="reinitialiserFiltres()">Effacer les filtres</button>
+                      } @else {
+                        <div class="empty-icon" aria-hidden="true">%</div>
+                        <strong>Votre catalogue est vide</strong>
+                        <button class="text-button" type="button" (click)="ouvrir('ajout')">Ajouter le premier produit</button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (offres().length) {
+          <div class="table-footer">{{ offresVisibles().length }} sur {{ offres().length }} {{ offres().length === 1 ? 'produit' : 'produits' }}</div>
+        }
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog #panneau aria-labelledby="titre-dialogue" (cancel)="demanderFermeture($event)">
+  <div class="dialog-header">
+    <h2 id="titre-dialogue">
+      @switch (dialogue()) {
+        @case ('ajout') { Ajouter un produit }
+        @case ('recherche') { Rechercher par identifiant }
+        @case ('fiche') { Fiche produit }
+        @case ('suppression') { Supprimer le produit }
+      }
+    </h2>
+    <button class="icon-button" type="button" aria-label="Fermer"
+      [disabled]="traitement() && dialogue() !== 'fiche'" (click)="demanderFermeture()">×</button>
+  </div>
+  @if (erreurDialogue()) {
+    <div class="notice error" role="alert">{{ erreurDialogue() }}</div>
+  }
+  @switch (dialogue()) {
+    @case ('ajout') {
+      <form class="product-form" [formGroup]="formulaire" (ngSubmit)="ajouter()" ngNativeValidate>
+        <label>Nom du produit
+          <input formControlName="nomCommercial" required maxlength="255" pattern=".*\S.*">
+        </label>
+        <label>Catégorie
+          <select formControlName="type">
+            @for (type of types; track type) {
+              <option [value]="type">{{ categories[type] }}</option>
+            }
+          </select>
+        </label>
+        <div class="price-fields">
+          <label>Prix d’achat (€)
+            <input type="number" formControlName="prixAchat" min="0" max="9999999999999.99" step="0.01" required>
+          </label>
+          <label>Prix de vente initial (€)
+            <input type="number" formControlName="prixVenteInitial" min="0" max="9999999999999.99" step="0.01" required>
+          </label>
+        </div>
+        <label>Description (facultative)
+          <textarea formControlName="description" rows="3" maxlength="255"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button class="button secondary" type="button" [disabled]="traitement()" (click)="demanderFermeture()">Annuler</button>
+          <button class="button primary" type="submit" [disabled]="traitement()">{{ traitement() ? 'Ajout en cours…' : 'Ajouter' }}</button>
+        </div>
+      </form>
+    }
+    @case ('recherche') {
+      <form class="product-form" (submit)="$event.preventDefault(); rechercherProduit()">
+        <label>Identifiant du produit
+          <input type="number" [formControl]="identifiant" min="1" max="9007199254740991" step="1" required>
+        </label>
+        <div class="dialog-actions">
+          <button class="button primary" type="submit">Rechercher</button>
+        </div>
+      </form>
+    }
+    @case ('fiche') {
+      @if (traitement()) {
+        <p role="status">Chargement de la fiche…</p>
+      } @else if (produit(); as fiche) {
+        <h3>{{ fiche.nomCommercial || 'Produit sans nom' }}</h3>
+        <dl class="details">
+          <div><dt>Identifiant</dt><dd>#{{ fiche.id }}</dd></div>
+          <div><dt>Catégorie</dt><dd>{{ fiche.type ? categories[fiche.type] : '—' }}</dd></div>
+          <div><dt>Prix d’achat</dt><dd>{{ fiche.prixAchat === null ? '—' : (fiche.prixAchat | currency:'EUR') }}</dd></div>
+          <div><dt>Prix de vente initial</dt><dd>{{ fiche.prixVenteInitial === null ? '—' : (fiche.prixVenteInitial | currency:'EUR') }}</dd></div>
+        </dl>
+        @if (fiche.description) {
+          <p class="description">{{ fiche.description }}</p>
+        }
+        <div class="dialog-actions">
+          <button class="button danger-outline" type="button" (click)="confirmerSuppression(fiche.id, fiche.nomCommercial)">Supprimer</button>
+          <button class="button secondary" type="button" (click)="demanderFermeture()">Fermer</button>
+        </div>
+      } @else {
+        <div class="dialog-actions">
+          <button class="button secondary" type="button" (click)="ouvrir('recherche')">Rechercher par ID</button>
+        </div>
+      }
+    }
+    @case ('suppression') {
+      <p>Supprimer <strong>{{ cible()?.nom || 'le produit' }} (#{{ cible()?.id }})</strong> du catalogue ? Cette action est définitive.</p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" [disabled]="traitement()" (click)="demanderFermeture()">Annuler</button>
+        <button class="button primary" type="button" [disabled]="traitement()" (click)="supprimer()">
+          {{ traitement() ? 'Suppression en cours…' : 'Supprimer le produit' }}
+        </button>
+      </div>
+    }
+  }
+</dialog>
